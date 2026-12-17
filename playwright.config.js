@@ -1,4 +1,5 @@
 // @ts-check
+import 'dotenv/config';
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -38,8 +39,13 @@ export default defineConfig({
   use: { ...devices['Desktop Chrome'] },
 },
 {
+  name: 'email-otp-check',
+  testMatch: '**/emailOtp.setup.js',
+},
+{
   name: 'join-the-ride',
   testMatch: '**/joinTheRide.spec.js',
+  dependencies: ['email-otp-check'],
   use: { ...devices['Desktop Chrome'] },
 },
 {

@@ -42,5 +42,10 @@ export default defineConfig({
   testMatch: '**/joinTheRide.spec.js',
   use: { ...devices['Desktop Chrome'] },
 },
+{
+  name: 'campaign',
+  testMatch: '**/campaign.spec.js',
+  use: { ...devices['Desktop Chrome'] },
+},
   ],
 });

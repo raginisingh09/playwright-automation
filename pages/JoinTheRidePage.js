@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 
+import { getEmailOtp } from '../utils/emailOtpReader';
+
 export class JoinTheRidePage {
 
   constructor(page) {
@@ -802,13 +804,45 @@ export class JoinTheRidePage {
   async enterOtp(otp) {
     expect(otp).toMatch(/^[a-zA-Z0-9]{6}$/);
 
-    const otpInputs = this.page.getByRole('textbox', { name: '-' });
+    // Either six one-character boxes or a single OTP field.
+    const otpBoxes = this.page.getByRole('textbox', { name: '-' });
+    const singleOtpInput = this.page
+      .locator('input[autocomplete="one-time-code"], input[name*="otp" i], input[id*="otp" i]')
+      .and(this.page.locator(':visible'))
+      .first();
 
-    await expect(otpInputs).toHaveCount(6, { timeout: 10000 });
+    await expect(otpBoxes.first().or(singleOtpInput)).toBeVisible({ timeout: 15000 });
 
-    for (let i = 0; i < otp.length; i++) {
-      await otpInputs.nth(i).fill(otp[i]);
+    if (await otpBoxes.count() >= otp.length) {
+      for (let i = 0; i < otp.length; i++) {
+        await otpBoxes.nth(i).fill(otp[i]);
+      }
+    } else {
+      await singleOtpInput.fill(otp);
     }
+
+    await expect(this.verifyButton).toBeEnabled({ timeout: 10000 });
+  }
+
+  /**
+   * Reads the OTP from the test inbox and enters it. If no email arrives,
+   * clicks Resend OTP once and waits again.
+   */
+  async enterOtpFromEmail(email, otpRequestedAt) {
+    let otp;
+
+    try {
+      otp = await getEmailOtp({ to: email, since: otpRequestedAt });
+    } catch (error) {
+      console.log(`${error.message} Trying Resend OTP.`);
+
+      const resentAt = new Date();
+      await this.resendOtp();
+      otp = await getEmailOtp({ to: email, since: resentAt });
+    }
+
+    console.log(`OTP email received for ${email}`);
+    await this.enterOtp(otp);
   }
 
   async waitForManualOtpEntry(countryName) {

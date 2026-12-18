@@ -1,69 +1,42 @@
 import { test } from '@playwright/test';
 
 import { JoinTheRidePage } from '../pages/JoinTheRidePage';
-
-import { buildJoinTheRideUser } from '../test-data/joinTheRideData';
+import {
+  buildJoinTheRideUser,
+  JOIN_THE_RIDE_EMAIL_OTP_COUNTRIES
+} from '../test-data/joinTheRideData';
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('Join the Ride Flow', () => {
+test.describe('Join the Ride Flow (email OTP countries)', () => {
+  // Form fill + email delivery + one possible resend fits well inside 6 minutes.
+  test.setTimeout(6 * 60 * 1000);
 
-  test.setTimeout(0);
+  for (const countryName of JOIN_THE_RIDE_EMAIL_OTP_COUNTRIES) {
+    test(`submit Join the Ride form - ${countryName}`, async ({ page }) => {
+      const joinTheRidePage = new JoinTheRidePage(page);
+      const user = buildJoinTheRideUser(countryName);
 
-  test('submit Join the Ride form for every country in the form dropdown', async ({ page }) => {
-    const joinTheRidePage = new JoinTheRidePage(page);
-
-    await joinTheRidePage.navigate();
-
-    const countries = getRequiredCountries(await joinTheRidePage.getSiteCountryOptions());
-
-    console.log(
-      'Join the Ride country execution order:',
-      countries.map(country => `${country.label} (${country.value})`).join(' -> ')
-    );
-
-    for (const [index, country] of countries.entries()) {
-      await test.step(`Join the Ride - ${country.label}`, async () => {
-        const user = buildJoinTheRideUser();
-
-        await joinTheRidePage.navigateToCountryHomePage(country.label);
-        await joinTheRidePage.selectSiteCountry(country.label);
+      await test.step('Open Join the Ride form', async () => {
+        await joinTheRidePage.navigateToCountryHomePage(countryName);
+        await joinTheRidePage.selectSiteCountry(countryName);
         await joinTheRidePage.openJoinTheRideForm();
+      });
 
-        await joinTheRidePage.completeJoinTheRide(user, country.label);
+      const otpRequestedAt = new Date();
 
-        console.log(`Enter OTP manually in the browser for ${country.label}`);
+      await test.step('Fill and submit form', async () => {
+        await joinTheRidePage.completeJoinTheRide(user, countryName);
+      });
 
-        await joinTheRidePage.waitForManualOtpEntry(country.label);
+      await test.step('Enter OTP', async () => {
+        // The email-otp-check project has already confirmed the inbox works.
+        await joinTheRidePage.enterOtpFromEmail(user.email, otpRequestedAt);
+      });
+
+      await test.step('Verify OTP', async () => {
         await joinTheRidePage.verifyOtp();
       });
-    }
-  });
-});
-
-function getRequiredCountries(countries) {
-  const requiredCountries = [
-    /united states|^us$|^usa$/i,
-    /united kingdom|^gb$|^uk$/i,
-    /germany|^de$/i,
-    /italy|^it$/i,
-    /spain|^es$/i,
-    /france|^fr$/i
-  ];
-
-  const selectedCountries = [];
-  const selectedValues = new Set();
-
-  for (const requiredCountry of requiredCountries) {
-    const country = countries.find(option =>
-      requiredCountry.test(option.label) || requiredCountry.test(option.value)
-    );
-
-    if (country && !selectedValues.has(country.value)) {
-      selectedCountries.push(country);
-      selectedValues.add(country.value);
-    }
+    });
   }
-
-  return selectedCountries;
-}
+});
